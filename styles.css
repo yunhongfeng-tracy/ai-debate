@@ -1796,6 +1796,17 @@ body::before {
     margin-left: 6px;
 }
 
+/* 🆕 关键论点样式 */
+.influence-keypoint {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 4px;
+    line-height: 1.5;
+    padding-left: 12px;
+    font-style: italic;
+}
+
 /* 响应式:小屏幕下左栏变为横向 */
 @media (max-width: 768px) {
     .message.user-final-summary {

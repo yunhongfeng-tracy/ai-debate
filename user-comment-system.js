@@ -698,13 +698,30 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
         changes.sort((a, b) => Math.abs(b.changeValue) - Math.abs(a.changeValue));
         const topChanges = changes.slice(0, 3);
 
-        // 提取对应的touchedBy信息(这里我们简化处理,返回轮次和发言方)
-        return topChanges.map(change => ({
-            round: change.round,
-            botType: change.botType,
-            botName: change.botType === 'pro' ? '爱保险' : '烦保险',
-            stanceChange: change.changeValue
-        }));
+        // 提取对应的touchedBy信息，并获取该轮发言的关键论点
+        return topChanges.map(change => {
+            // 从 debateHistory 中找到对应轮次和发言方的消息
+            const message = this.debateBot.debateHistory.find(
+                msg => msg.round === change.round && msg.bot === change.botType
+            );
+
+            // 提取关键论点（取发言内容的前80个字符作为摘要）
+            let keyPoint = '';
+            if (message && message.message) {
+                // 移除可能的换行和多余空格
+                const cleanText = message.message.replace(/\s+/g, ' ').trim();
+                // 取前80个字符，如果超过则加省略号
+                keyPoint = cleanText.length > 80 ? cleanText.substring(0, 80) + '...' : cleanText;
+            }
+
+            return {
+                round: change.round,
+                botType: change.botType,
+                botName: change.botType === 'pro' ? '爱保险' : '烦保险',
+                stanceChange: change.changeValue,
+                keyPoint: keyPoint || '（无法获取论点内容）'
+            };
+        });
     }
 
     // 生成最终总结的提示词
@@ -826,14 +843,19 @@ ${influencesText}
         const changePercent = (stanceChange * 100).toFixed(0);
         const changeSign = stanceChange > 0 ? '+' : '';
 
-        // 生成关键影响点列表(增加百分比显示，并显示正确的方向)
+        // 生成关键影响点列表(增加百分比显示、方向和关键论点)
         let influencesHTML = '';
         if (keyInfluences.length > 0) {
             influencesHTML = keyInfluences.slice(0, 2).map(inf => {
                 const changePercent = Math.abs(inf.stanceChange * 100).toFixed(0);
                 const sign = inf.stanceChange > 0 ? '+' : '-';
                 const arrow = inf.stanceChange > 0 ? '⬆️' : '⬇️';
-                return `<li>第${inf.round}轮${inf.botName}的发言 <span class="influence-change">(${sign}${changePercent}% ${arrow})</span></li>`;
+                return `<li>
+                    第${inf.round}轮${inf.botName}的发言
+                    <span class="influence-change">(${sign}${changePercent}% ${arrow})</span>
+                    <br>
+                    <span class="influence-keypoint">关键论点：${inf.keyPoint}</span>
+                </li>`;
             }).join('');
         }
 
