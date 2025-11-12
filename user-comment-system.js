@@ -5,6 +5,7 @@ class UserCommentSystem {
         this.userProfiles = USER_PROFILES; // 从user-profiles.js加载
         this.selectedUsers = []; // 用户选择参与评论的用户ID列表
         this.userStances = {}; // 记录每个用户每轮的立场变化 {userId: {round1: 0.3, round2: 0.25}}
+        this.userComments = {}; // 🆕 存储用户评论文本内容 {userId: [{round, botType, comment, touchedBy, stanceValue}]}
         this.deepseekApiKey = ''; // 使用DeepSeek API生成评论
 
         this.initializeElements();
@@ -84,6 +85,7 @@ class UserCommentSystem {
     // 重置评论系统
     reset() {
         this.userStances = {};
+        this.userComments = {};  // 🆕 清理评论文本存储
         console.log('用户评论系统已重置');
     }
 
@@ -282,6 +284,18 @@ class UserCommentSystem {
                 }
                 const stanceKey = `round${round}_${botType}`;
                 this.userStances[userId][stanceKey] = comment.stanceValue;
+
+                // 🆕 存储评论文本内容
+                if (!this.userComments[userId]) {
+                    this.userComments[userId] = [];
+                }
+                this.userComments[userId].push({
+                    round: round,
+                    botType: botType,
+                    comment: comment.comment,          // 评论文本
+                    touchedBy: comment.touchedBy,      // 打动的点
+                    stanceValue: comment.stanceValue   // 立场值
+                });
 
                 // 补充用户信息
                 comment.userId = userId;
@@ -576,8 +590,8 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
             // 3. 找到转折点(立场变化最大的轮次)
             const turningPoint = this.findTurningPoint(userId);
 
-            // 4. 提取关键影响点(立场变化最大的几个轮次)
-            const keyInfluences = this.extractKeyInfluences(userId);
+            // 4. 提取关键影响点(立场变化最大的几个轮次) - 🆕 改为异步等待
+            const keyInfluences = await this.extractKeyInfluences(userId);
 
             // 5. 获取完整辩论历史
             const fullHistory = this.getCurrentHistory();
@@ -665,8 +679,55 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
         return null;
     }
 
-    // 提取关键影响点(从评论中的touchedBy字段)
-    extractKeyInfluences(userId) {
+    // 🆕 使用DeepSeek API从用户评论中提取关键论点
+    async extractKeyPointFromComment(userComment, botName) {
+        const prompt = `从以下用户评论中提取核心观点（60字以内）：
+
+【用户评论】
+${userComment}
+
+【要求】
+- 提取用户最关注/被打动的核心点
+- 保持用户的语气和表达
+- 控制在60字以内
+- 只输出关键观点本身，不要前缀、引号或额外说明`;
+
+        try {
+            const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${this.deepseekApiKey}`
+                },
+                body: JSON.stringify({
+                    model: 'deepseek-chat',
+                    messages: [{
+                        role: 'user',
+                        content: prompt
+                    }],
+                    temperature: 0.7,
+                    max_tokens: 150
+                })
+            });
+
+            if (!response.ok) {
+                console.error('DeepSeek API调用失败:', response.status);
+                return null;
+            }
+
+            const data = await response.json();
+            const extracted = data.choices[0].message.content.trim();
+            console.log(`✅ 关键论点提取成功 (${botName}):`, extracted);
+            return extracted;
+
+        } catch (error) {
+            console.error('关键论点提取失败:', error);
+            return null;  // 失败返回null，用于回退
+        }
+    }
+
+    // 提取关键影响点(从用户评论中提取关键论点)
+    async extractKeyInfluences(userId) {
         const userStanceRecords = this.userStances[userId];
         if (!userStanceRecords || Object.keys(userStanceRecords).length === 0) {
             return [];
@@ -698,20 +759,34 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
         changes.sort((a, b) => Math.abs(b.changeValue) - Math.abs(a.changeValue));
         const topChanges = changes.slice(0, 3);
 
-        // 提取对应的touchedBy信息，并获取该轮发言的关键论点
-        return topChanges.map(change => {
-            // 从 debateHistory 中找到对应轮次和发言方的消息
-            const message = this.debateBot.debateHistory.find(
-                msg => msg.round === change.round && msg.bot === change.botType
+        // 🆕 使用异步方式提取用户评论中的关键论点
+        const extractPromises = topChanges.map(async (change) => {
+            // 1. 从 userComments 中找到对应评论
+            const userComment = this.userComments[userId]?.find(
+                c => c.round === change.round && c.botType === change.botType
             );
 
-            // 提取关键论点（取发言内容的前80个字符作为摘要）
             let keyPoint = '';
-            if (message && message.content) {
-                // 移除可能的换行和多余空格
-                const cleanText = message.content.replace(/\s+/g, ' ').trim();
-                // 取前80个字符，如果超过则加省略号
-                keyPoint = cleanText.length > 80 ? cleanText.substring(0, 80) + '...' : cleanText;
+
+            if (userComment && userComment.comment) {
+                // 2. 调用DeepSeek API提取关键论点
+                keyPoint = await this.extractKeyPointFromComment(
+                    userComment.comment,
+                    change.botType === 'pro' ? '爱保险' : '烦保险'
+                );
+
+                // 3. 如果API失败，使用原评论前60字作为回退
+                if (!keyPoint) {
+                    const cleanText = userComment.comment.replace(/\s+/g, ' ').trim();
+                    keyPoint = cleanText.length > 60
+                        ? cleanText.substring(0, 60) + '...'
+                        : cleanText;
+                    console.log(`⚠️ API失败，使用评论原文 (第${change.round}轮)`);
+                }
+            } else {
+                // 4. 如果用户没有评论，显示提示
+                keyPoint = '（用户未评论此轮）';
+                console.log(`ℹ️ 用户在第${change.round}轮未评论`);
             }
 
             return {
@@ -719,9 +794,12 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
                 botType: change.botType,
                 botName: change.botType === 'pro' ? '爱保险' : '烦保险',
                 stanceChange: change.changeValue,
-                keyPoint: keyPoint || '（无法获取论点内容）'
+                keyPoint: keyPoint
             };
         });
+
+        // 并发执行所有API调用
+        return await Promise.all(extractPromises);
     }
 
     // 生成最终总结的提示词
