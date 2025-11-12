@@ -707,9 +707,9 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
 
             // 提取关键论点（取发言内容的前80个字符作为摘要）
             let keyPoint = '';
-            if (message && message.message) {
+            if (message && message.content) {
                 // 移除可能的换行和多余空格
-                const cleanText = message.message.replace(/\s+/g, ' ').trim();
+                const cleanText = message.content.replace(/\s+/g, ' ').trim();
                 // 取前80个字符，如果超过则加省略号
                 keyPoint = cleanText.length > 80 ? cleanText.substring(0, 80) + '...' : cleanText;
             }
