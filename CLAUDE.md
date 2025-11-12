@@ -9,6 +9,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **正方辩手(爱保险)**: 使用GPT-4，支持购买宠物保险
 - **反方辩手(烦保险)**: 使用DeepSeek，质疑购买宠物保险
 
+> **⚠️ 重要提示：裁判功能已停用**
+>
+> 智谱AI裁判功能已被注释停用。相关代码保留在注释中以备将来恢复：
+> - `index.html` 中的裁判UI（已注释）
+> - `script.js` 中的裁判集成代码（已注释）
+> - `styles.css` 中的裁判样式（已注释）
+> - `judge-system.js` 和 `test-judge.html` 已被删除
+>
+> 当前系统保留的功能：
+> - ✅ AI双方辩论（爱保险 vs 烦保险）
+> - ✅ 用户立场追踪系统（使用DeepSeek API）
+> - ✅ 用户评论和最终总结
+
 ## 核心架构
 
 ### 1. 主要文件结构

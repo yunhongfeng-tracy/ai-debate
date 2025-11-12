@@ -19,8 +19,8 @@ class AdvancedDebateBot {
         this.attachEventListeners();
         this.loadSavedKeys();
 
-        // 初始化裁判系统
-        this.judgeSystem = new JudgeSystem(this);
+        // [停用] 初始化裁判系统已停用
+        // this.judgeSystem = new JudgeSystem(this);
 
         // 初始化用户评论系统
         this.commentSystem = new UserCommentSystem(this);
@@ -282,8 +282,8 @@ class AdvancedDebateBot {
         this.speakingInProgress = false;
         this.messageCount = 0;
 
-        // 重置裁判系统
-        this.judgeSystem.reset();
+        // [停用] 重置裁判系统已停用
+        // this.judgeSystem.reset();
 
         // 重置用户评论系统
         this.commentSystem.reset();
@@ -357,7 +357,8 @@ class AdvancedDebateBot {
 
             await this.delay(2000); // 轮次间隔
 
-            // 🆕 如果启用了实时评判，进行评判 (双方都发言完后)
+            // [停用] 实时评判功能已停用
+            /*
             if (this.judgeSystem.judgeMode === 'realtime' && this.judgeSystem.zhipuApiKey) {
                 const proMsg = this.debateHistory.find(m => m.round === round && m.bot === 'pro');
                 const conMsg = this.debateHistory.find(m => m.round === round && m.bot === 'con');
@@ -368,6 +369,7 @@ class AdvancedDebateBot {
                     await this.delay(1000); // 评判后短暂延迟
                 }
             }
+            */
 
             this.debugLog(`✅ 第${round}轮完成`);
         }
@@ -468,7 +470,8 @@ class AdvancedDebateBot {
             
             this.updateStatusMonitor(); // 立即更新状态监控
 
-            // 🆕 即时点评模式：发言锁释放后异步触发点评（不阻塞）
+            // [停用] 即时点评模式已停用
+            /*
             if (this.judgeSystem.judgeMode === 'instant' && this.judgeSystem.zhipuApiKey && wasInProgress) {
                 // 获取刚才发言的内容
                 const lastMessage = this.debateHistory[this.debateHistory.length - 1];
@@ -482,6 +485,7 @@ class AdvancedDebateBot {
                         });
                 }
             }
+            */
 
             // 🔥 新增：额外的状态确认
             await this.delay(200); // 短暂延迟确保状态完全更新
@@ -1070,13 +1074,15 @@ ${content.substring(0, 200)}${content.length > 200 ? '...' : ''}`);
         this.debateMessages.appendChild(endDiv);
         this.debateMessages.scrollTop = this.debateMessages.scrollHeight;
 
-        // 🆕 显示裁判最终总结
+        // [停用] 显示裁判最终总结已停用
+        /*
         if (this.judgeSystem.judgeMode !== 'disabled' && this.judgeSystem.zhipuApiKey && this.judgeSystem.scores.pro.length > 0) {
             this.judgeSystem.displayFinalSummary();
         } else if (this.judgeSystem.judgeMode === 'final' && this.judgeSystem.zhipuApiKey) {
             // 最终评判模式：在辩论结束后统一评判
             this.performFinalJudgment();
         }
+        */
 
         // 🆕 生成用户立场变化总结
         if (this.commentSystem.selectedUsers.length > 0) {
@@ -1085,7 +1091,8 @@ ${content.substring(0, 200)}${content.length > 200 ? '...' : ''}`);
         }
     }
 
-    // 🆕 执行最终评判（适用于final模式）
+    // [停用] 执行最终评判已停用（适用于final模式）
+    /*
     async performFinalJudgment() {
         if (this.debateHistory.length === 0) {
             return;
@@ -1107,7 +1114,8 @@ ${content.substring(0, 200)}${content.length > 200 ? '...' : ''}`);
         // 显示最终总结
         this.judgeSystem.displayFinalSummary();
     }
-    
+    */
+
     // 🆕 强制结束辩论方法
     stopDebate() {
         if (!this.isDebating) {
