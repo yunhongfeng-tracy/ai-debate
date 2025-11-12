@@ -679,22 +679,23 @@ ${round > 1 ? `第${round-1}轮后,你的立场是: ${stanceText} (立场值: ${
         for (let i = 1; i < sortedKeys.length; i++) {
             const prevKey = sortedKeys[i - 1];
             const currKey = sortedKeys[i];
-            const changeValue = Math.abs(userStanceRecords[currKey] - userStanceRecords[prevKey]);
+            // 保留方向信息，不使用绝对值
+            const changeValue = userStanceRecords[currKey] - userStanceRecords[prevKey];
 
             // 解析轮次和发言方
             const match = currKey.match(/round(\d+)_(\w+)/);
-            if (match && changeValue > 0.05) { // 只记录显著变化
+            if (match && Math.abs(changeValue) > 0.05) { // 只记录显著变化（使用绝对值判断）
                 changes.push({
                     round: parseInt(match[1]),
                     botType: match[2],
                     key: currKey,
-                    changeValue
+                    changeValue  // 保留正负号
                 });
             }
         }
 
-        // 按变化幅度排序,取前2-3个
-        changes.sort((a, b) => b.changeValue - a.changeValue);
+        // 按变化幅度排序（使用绝对值），取前2-3个
+        changes.sort((a, b) => Math.abs(b.changeValue) - Math.abs(a.changeValue));
         const topChanges = changes.slice(0, 3);
 
         // 提取对应的touchedBy信息(这里我们简化处理,返回轮次和发言方)
@@ -825,12 +826,14 @@ ${influencesText}
         const changePercent = (stanceChange * 100).toFixed(0);
         const changeSign = stanceChange > 0 ? '+' : '';
 
-        // 生成关键影响点列表(增加百分比显示)
+        // 生成关键影响点列表(增加百分比显示，并显示正确的方向)
         let influencesHTML = '';
         if (keyInfluences.length > 0) {
             influencesHTML = keyInfluences.slice(0, 2).map(inf => {
-                const changePercent = (inf.stanceChange * 100).toFixed(0);
-                return `<li>第${inf.round}轮${inf.botName}的发言 <span class="influence-change">(+${changePercent}% ➡️)</span></li>`;
+                const changePercent = Math.abs(inf.stanceChange * 100).toFixed(0);
+                const sign = inf.stanceChange > 0 ? '+' : '-';
+                const arrow = inf.stanceChange > 0 ? '⬆️' : '⬇️';
+                return `<li>第${inf.round}轮${inf.botName}的发言 <span class="influence-change">(${sign}${changePercent}% ${arrow})</span></li>`;
             }).join('');
         }
 
