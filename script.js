@@ -1,3 +1,7 @@
+// 历史记录存储常量
+const HISTORY_STORAGE_KEY = 'debate_history';
+const MAX_HISTORY_RECORDS = 10;
+
 class AdvancedDebateBot {
     constructor() {
         this.openaiApiKey = '';
@@ -27,12 +31,29 @@ class AdvancedDebateBot {
     }
     
     initializeElements() {
+        // 模态弹窗元素
+        this.settingsModal = document.getElementById('settingsModal');
+        this.settingsBtn = document.getElementById('settingsBtn');
+        this.closeModalBtn = document.getElementById('closeModalBtn');
+        this.apiStatusIndicator = document.getElementById('apiStatusIndicator');
+
+        // 历史记录元素
+        this.historyBtn = document.getElementById('historyBtn');
+        this.historyModal = document.getElementById('historyModal');
+        this.closeHistoryModalBtn = document.getElementById('closeHistoryModalBtn');
+        this.historyList = document.getElementById('historyList');
+        this.emptyHistoryHint = document.getElementById('emptyHistoryHint');
+        this.saveDebateBtn = document.getElementById('saveDebate');
+
+        // API密钥元素
         this.openaiApiKeyInput = document.getElementById('openaiApiKey');
         this.deepseekApiKeyInput = document.getElementById('deepseekApiKey');
         this.saveOpenaiKeyBtn = document.getElementById('saveOpenaiKey');
         this.saveDeepseekKeyBtn = document.getElementById('saveDeepseekKey');
         this.openaiKeyStatus = document.getElementById('openaiKeyStatus');
         this.deepseekKeyStatus = document.getElementById('deepseekKeyStatus');
+
+        // 其他元素
         this.topicInput = document.getElementById('debateTopic');
         this.roundsInput = document.getElementById('debateRounds');
         this.startBtn = document.getElementById('startDebate');
@@ -43,22 +64,59 @@ class AdvancedDebateBot {
     }
     
     attachEventListeners() {
+        // 模态弹窗事件
+        this.settingsBtn.addEventListener('click', () => this.openSettingsModal());
+        this.closeModalBtn.addEventListener('click', () => this.closeSettingsModal());
+
+        // 历史记录按钮事件
+        this.historyBtn.addEventListener('click', () => this.openHistoryModal());
+        this.closeHistoryModalBtn.addEventListener('click', () => this.closeHistoryModal());
+
+        // 保存辩论按钮事件
+        this.saveDebateBtn.addEventListener('click', () => this.saveCurrentDebate());
+
+        // 点击背景关闭模态弹窗
+        this.settingsModal.addEventListener('click', (e) => {
+            if (e.target === this.settingsModal) {
+                this.closeSettingsModal();
+            }
+        });
+
+        this.historyModal.addEventListener('click', (e) => {
+            if (e.target === this.historyModal) {
+                this.closeHistoryModal();
+            }
+        });
+
+        // ESC键关闭模态弹窗
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (this.settingsModal.classList.contains('show')) {
+                    this.closeSettingsModal();
+                }
+                if (this.historyModal.classList.contains('show')) {
+                    this.closeHistoryModal();
+                }
+            }
+        });
+
+        // 辩论控制事件
         this.startBtn.addEventListener('click', () => this.startDebate());
         this.stopBtn.addEventListener('click', () => this.stopDebate());
         this.topicInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.startDebate();
         });
-        
+
         // 轮次输入框事件
         this.roundsInput.addEventListener('input', (e) => this.validateRounds(e));
         this.roundsInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.startDebate();
         });
-        
+
         // API密钥保存事件
         this.saveOpenaiKeyBtn.addEventListener('click', () => this.saveOpenaiKey());
         this.saveDeepseekKeyBtn.addEventListener('click', () => this.saveDeepseekKey());
-        
+
         // 回车键保存
         this.openaiApiKeyInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.saveOpenaiKey();
@@ -176,7 +234,7 @@ class AdvancedDebateBot {
     // 更新密钥状态显示
     updateKeyStatus(provider, status) {
         const statusElement = provider === 'openai' ? this.openaiKeyStatus : this.deepseekKeyStatus;
-        
+
         if (status === true) {
             statusElement.textContent = '🟢 已配置';
             statusElement.className = 'key-status valid';
@@ -190,8 +248,214 @@ class AdvancedDebateBot {
             statusElement.textContent = '🔴 未配置';
             statusElement.className = 'key-status';
         }
+
+        // 同时更新顶部状态指示器
+        this.updateApiStatusIndicator();
     }
-    
+
+    // 更新API状态指示器
+    updateApiStatusIndicator() {
+        const openaiConfigured = this.openaiApiKey && this.openaiApiKey.trim() !== '';
+        const deepseekConfigured = this.deepseekApiKey && this.deepseekApiKey.trim() !== '';
+
+        if (openaiConfigured && deepseekConfigured) {
+            this.apiStatusIndicator.textContent = '🟢';
+        } else {
+            this.apiStatusIndicator.textContent = '🔴';
+        }
+    }
+
+    // 打开设置模态弹窗
+    openSettingsModal() {
+        this.settingsModal.classList.add('show');
+        document.body.style.overflow = 'hidden'; // 防止背景滚动
+    }
+
+    // 关闭设置模态弹窗
+    closeSettingsModal() {
+        this.settingsModal.classList.remove('show');
+        document.body.style.overflow = ''; // 恢复滚动
+    }
+
+    // ============ 历史记录功能 ============
+
+    // 打开历史记录弹窗
+    openHistoryModal() {
+        this.renderHistoryList();
+        this.historyModal.classList.add('show');
+        document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭历史记录弹窗
+    closeHistoryModal() {
+        this.historyModal.classList.remove('show');
+        document.body.style.overflow = '';
+    }
+
+    // 保存当前辩论到历史记录
+    saveCurrentDebate() {
+        if (this.debateHistory.length === 0) {
+            alert('暂无辩论内容可保存');
+            return;
+        }
+
+        const now = new Date();
+        const timestamp = now.getTime();
+        const dateTimeStr = this.formatDateTime(now);
+
+        const debateRecord = {
+            id: timestamp,
+            topic: this.currentTopic || '未命名辩论',
+            savedTime: dateTimeStr,
+            rounds: this.currentRound,
+            maxRounds: this.maxRounds,
+            debateHistory: [...this.debateHistory],
+            // 保存完整的HTML内容（包括用户评论和最终总结）
+            messagesHTML: this.debateMessages.innerHTML
+        };
+
+        // 获取现有历史记录
+        let history = this.loadHistoryFromStorage();
+
+        // 添加新记录到数组开头
+        history.unshift(debateRecord);
+
+        // 限制数量
+        if (history.length > MAX_HISTORY_RECORDS) {
+            history = history.slice(0, MAX_HISTORY_RECORDS);
+            alert(`历史记录已达上限(${MAX_HISTORY_RECORDS}条)，已删除最旧的记录`);
+        }
+
+        // 保存到 LocalStorage
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+
+        alert('✅ 辩论已保存到历史记录');
+        this.saveDebateBtn.textContent = '✅ 已保存';
+        this.saveDebateBtn.disabled = true;
+    }
+
+    // 格式化日期时间
+    formatDateTime(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        const seconds = String(date.getSeconds()).padStart(2, '0');
+
+        return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+    }
+
+    // 从 LocalStorage 加载历史记录
+    loadHistoryFromStorage() {
+        try {
+            const data = localStorage.getItem(HISTORY_STORAGE_KEY);
+            return data ? JSON.parse(data) : [];
+        } catch (error) {
+            console.error('加载历史记录失败:', error);
+            return [];
+        }
+    }
+
+    // 渲染历史记录列表
+    renderHistoryList() {
+        const history = this.loadHistoryFromStorage();
+
+        if (history.length === 0) {
+            this.historyList.style.display = 'none';
+            this.emptyHistoryHint.style.display = 'block';
+            return;
+        }
+
+        this.historyList.style.display = 'block';
+        this.emptyHistoryHint.style.display = 'none';
+
+        this.historyList.innerHTML = history.map(record => `
+            <div class="history-item" data-id="${record.id}">
+                <div class="history-info">
+                    <h4>${record.topic}</h4>
+                    <small>保存时间: ${record.savedTime} | 轮次: ${record.rounds}/${record.maxRounds}</small>
+                </div>
+                <div class="history-actions">
+                    <button class="load-btn" onclick="debateBot.loadHistoryDebate(${record.id})">📂 加载</button>
+                    <button class="delete-btn" onclick="debateBot.deleteHistoryRecord(${record.id})">🗑️ 删除</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // 加载历史辩论
+    loadHistoryDebate(id) {
+        const history = this.loadHistoryFromStorage();
+        const record = history.find(r => r.id === id);
+
+        if (!record) {
+            alert('记录不存在');
+            return;
+        }
+
+        // 确认加载
+        if (!confirm(`确定要加载辩论 "${record.topic}" 吗？\n当前页面内容将被清空。`)) {
+            return;
+        }
+
+        // 重置状态
+        this.resetDebate();
+
+        // 恢复数据
+        this.currentTopic = record.topic;
+        this.currentRound = record.rounds;
+        this.maxRounds = record.maxRounds;
+        this.debateHistory = [...record.debateHistory];
+
+        // 恢复界面
+        this.topicInput.value = record.topic;
+        this.roundsInput.value = record.maxRounds;
+        this.debateMessages.innerHTML = record.messagesHTML;
+        this.roundCounter.textContent = `${record.rounds}`;
+
+        // 显示保存按钮（已加载的辩论可以重新保存）
+        this.saveDebateBtn.style.display = 'inline-block';
+        this.saveDebateBtn.textContent = '💾 保存本次辩论';
+        this.saveDebateBtn.disabled = false;
+
+        // 关闭弹窗
+        this.closeHistoryModal();
+
+        alert('✅ 历史辩论已加载');
+    }
+
+    // 删除历史记录
+    deleteHistoryRecord(id) {
+        let history = this.loadHistoryFromStorage();
+        history = history.filter(r => r.id !== id);
+
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+
+        // 刷新列表
+        this.renderHistoryList();
+    }
+
+    // 重置辩论状态
+    resetDebate() {
+        this.debateHistory = [];
+        this.currentRound = 0;
+        this.processedMessages = new Set();
+        this.isDebating = false;
+        this.speakingInProgress = false;
+        this.currentSpeaker = null;
+        this.messageCount = 0;
+
+        this.debateMessages.innerHTML = '';
+        this.roundCounter.textContent = '0';
+        this.statusText.textContent = '等待开始辩论...';
+
+        // 隐藏保存按钮
+        this.saveDebateBtn.style.display = 'none';
+    }
+
+    // ============ 历史记录功能结束 ============
+
     // 测试API密钥有效性
     async testApiKey(provider, key) {
         try {
@@ -262,7 +526,10 @@ class AdvancedDebateBot {
         this.startBtn.disabled = true;
         this.startBtn.textContent = '辩论进行中...';
         this.stopBtn.style.display = 'inline-block';
-        
+
+        // 隐藏保存按钮（辩论开始时）
+        this.saveDebateBtn.style.display = 'none';
+
         this.updateStatus(`✅ 连接成功，辩论开始！(${this.maxRounds}轮)`);
         this.debugLog(`🎯 辩论设置: 话题="${this.currentTopic}", 轮次=${this.maxRounds}`);
         
@@ -1099,6 +1366,11 @@ ${content.substring(0, 200)}${content.length > 200 ? '...' : ''}`);
             this.debugLog('📊 开始生成用户立场总结');
             this.commentSystem.generateFinalSummary();
         }
+
+        // 显示保存按钮（辩论结束时）
+        this.saveDebateBtn.style.display = 'inline-block';
+        this.saveDebateBtn.textContent = '💾 保存本次辩论';
+        this.saveDebateBtn.disabled = false;
     }
 
     // [停用] 执行最终评判已停用（适用于final模式）
@@ -1143,7 +1415,14 @@ ${content.substring(0, 200)}${content.length > 200 ? '...' : ''}`);
         this.startBtn.disabled = false;
         this.startBtn.textContent = '开始新辩论';
         this.stopBtn.style.display = 'none';
-        
+
+        // 显示保存按钮（强制结束后也可以保存）
+        if (this.debateHistory.length > 0) {
+            this.saveDebateBtn.style.display = 'inline-block';
+            this.saveDebateBtn.textContent = '💾 保存本次辩论';
+            this.saveDebateBtn.disabled = false;
+        }
+
         // 显示强制结束消息
         this.showSystemMessage('⏹️ 辩论已被用户强制结束', 'warning');
         this.updateStatus('⏹️ 辩论已强制结束', 'warning');

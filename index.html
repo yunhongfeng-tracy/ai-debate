@@ -9,42 +9,24 @@
 <body>
     <div class="container">
         <header class="header">
-            <h1>🤖 AI辩论擂台</h1>
-            <p class="subtitle">爱保险 VS 烦保险 - 理性辩论，智慧碰撞</p>
+            <div class="header-left">
+                <h1>🤖 AI辩论擂台</h1>
+                <p class="subtitle">爱保险 VS 烦保险 - 理性辩论，智慧碰撞</p>
+            </div>
+            <div class="header-right">
+                <button id="historyBtn" class="history-btn">
+                    <span class="history-icon">📚</span>
+                    <span class="history-text">历史记录</span>
+                </button>
+                <button id="settingsBtn" class="settings-btn">
+                    <span class="settings-icon">⚙️</span>
+                    <span class="settings-text">设置</span>
+                    <span id="apiStatusIndicator" class="status-indicator">🔴</span>
+                </button>
+            </div>
         </header>
 
         <div class="input-section">
-            <div class="api-config">
-                <div class="api-key-group">
-                    <label for="openaiApiKey">OpenAI API Key (GPT-4):</label>
-                    <div class="key-input-wrapper">
-                        <input type="password" id="openaiApiKey" placeholder="请输入OpenAI API密钥 (sk-...)">
-                        <button id="saveOpenaiKey" class="save-key-btn">保存</button>
-                    </div>
-                    <small class="key-status" id="openaiKeyStatus">🔴 未配置</small>
-                </div>
-                
-                <div class="api-key-group">
-                    <label for="deepseekApiKey">DeepSeek API Key:</label>
-                    <div class="key-input-wrapper">
-                        <input type="password" id="deepseekApiKey" placeholder="请输入DeepSeek API密钥">
-                        <button id="saveDeepseekKey" class="save-key-btn">保存</button>
-                    </div>
-                    <small class="key-status" id="deepseekKeyStatus">🔴 未配置</small>
-                </div>
-
-                <!-- [停用] 智谱AI裁判功能已停用
-                <div class="api-key-group">
-                    <label for="zhipuApiKey">智谱AI API Key (裁判):</label>
-                    <div class="key-input-wrapper">
-                        <input type="password" id="zhipuApiKey" placeholder="请输入智谱AI API密钥 (可选)">
-                        <button id="saveZhipuKey" class="save-key-btn">保存</button>
-                    </div>
-                    <small class="key-status" id="zhipuKeyStatus">🔴 未配置</small>
-                </div>
-                -->
-            </div>
-            
             <div class="topic-input">
                 <label for="debateTopic">辩论话题:</label>
                 <input type="text" id="debateTopic" placeholder="请输入辩论话题，例如：是否应该购买商业保险">
@@ -148,6 +130,7 @@
                 <div class="debate-controls">
                     <button id="startDebate" class="start-btn">开始辩论</button>
                     <button id="stopDebate" class="stop-btn" style="display: none;">强制结束</button>
+                    <button id="saveDebate" class="save-btn" style="display: none;">💾 保存本次辩论</button>
                 </div>
             </div>
         </div>
@@ -223,6 +206,56 @@
                 </div>
             </div>
             -->
+        </div>
+    </div>
+
+    <!-- 设置模态弹窗 -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚙️ API密钥配置</h2>
+                <button id="closeModalBtn" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="api-config">
+                    <div class="api-key-group">
+                        <label for="openaiApiKey">OpenAI API Key (GPT-4):</label>
+                        <div class="key-input-wrapper">
+                            <input type="password" id="openaiApiKey" placeholder="请输入OpenAI API密钥 (sk-...)">
+                            <button id="saveOpenaiKey" class="save-key-btn">保存</button>
+                        </div>
+                        <small class="key-status" id="openaiKeyStatus">🔴 未配置</small>
+                    </div>
+
+                    <div class="api-key-group">
+                        <label for="deepseekApiKey">DeepSeek API Key:</label>
+                        <div class="key-input-wrapper">
+                            <input type="password" id="deepseekApiKey" placeholder="请输入DeepSeek API密钥">
+                            <button id="saveDeepseekKey" class="save-key-btn">保存</button>
+                        </div>
+                        <small class="key-status" id="deepseekKeyStatus">🔴 未配置</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 历史记录模态弹窗 -->
+    <div id="historyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📚 历史辩论记录</h2>
+                <button id="closeHistoryModalBtn" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="historyList" class="history-list">
+                    <!-- 动态生成历史记录 -->
+                </div>
+                <div id="emptyHistoryHint" class="empty-hint" style="display: none;">
+                    <p>📭 暂无历史记录</p>
+                    <small>完成辩论后点击"保存"按钮即可保存</small>
+                </div>
+            </div>
         </div>
     </div>
 
